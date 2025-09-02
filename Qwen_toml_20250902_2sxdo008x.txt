@@ -1,0 +1,8 @@
+[build]
+  command = "cd scraper && python scraper.py"
+  publish = "./"
+
+[[redirects]]
+  from = "/data/*"
+  to = "/data/:splat"
+  status = 200

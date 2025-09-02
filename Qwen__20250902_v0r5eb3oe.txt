@@ -1,0 +1,10 @@
+dr-fahd-alfadda-publications/
+│
+├── index.html               ← Dashboard (frontend)
+├── data/
+│   └── publications.json    ← Auto-updated by scraper
+├── scraper/
+│   ├── scraper.py           ← Python script (scrapes Google Scholar)
+│   └── requirements.txt
+├── netlify.toml             ← Netlify config (runs scraper on deploy)
+└── README.md

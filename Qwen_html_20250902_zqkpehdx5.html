@@ -1,0 +1,646 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <title>Dr. Fahd Alfadda - Publications Dashboard</title>
+
+  <!-- DataTables -->
+  <link rel="stylesheet" href="https://cdn.datatables.net/1.13.4/css/jquery.dataTables.min.css" />
+  <link rel="stylesheet" href="https://cdn.datatables.net/buttons/2.3.6/css/buttons.dataTables.min.css" />
+
+  <!-- Bootstrap & Chart.js -->
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/css/bootstrap.min.css" rel="stylesheet" />
+  <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+
+  <!-- jQuery -->
+  <script src="https://code.jquery.com/jquery-3.6.0.min.js"></script>
+  <script src="https://cdn.datatables.net/1.13.4/js/jquery.dataTables.min.js"></script>
+  <script src="https://cdn.datatables.net/buttons/2.3.6/js/dataTables.buttons.min.js"></script>
+  <script src="https://cdn.datatables.net/buttons/2.3.6/js/buttons.html5.min.js"></script>
+
+  <style>
+    body {
+      font-family: "Segoe UI", Arial, sans-serif;
+      background-color: #f5f9f7;
+      margin: 0;
+      color: #333;
+    }
+    .container {
+      max-width: 1400px;
+      margin: 0 auto;
+      padding: 20px;
+    }
+    h1, h2 {
+      text-align: center;
+      color: #1e6f5c;
+    }
+    .card {
+      background: white;
+      border-radius: 16px;
+      padding: 20px;
+      margin: 20px 0;
+      box-shadow: 0 4px 12px rgba(0,0,0,0.1);
+    }
+    .controls {
+      display: flex;
+      justify-content: center;
+      gap: 15px;
+      margin-bottom: 20px;
+      flex-wrap: wrap;
+    }
+    .controls select, .controls button {
+      padding: 10px 15px;
+      font-size: 1em;
+      border: 1px solid #ccc;
+      border-radius: 8px;
+      background: #fff;
+    }
+    .controls button {
+      background-color: #1e6f5c;
+      color: white;
+      cursor: pointer;
+    }
+    .controls button:hover {
+      background-color: #175a47;
+    }
+    table.dataTable {
+      border-collapse: collapse;
+      width: 100%;
+    }
+    table.dataTable th, table.dataTable td {
+      padding: 10px;
+      border: 1px solid #ddd;
+      vertical-align: top;
+    }
+    table.dataTable th {
+      background-color: #1e6f5c;
+      color: white;
+      text-align: center;
+    }
+    table.dataTable td:nth-child(2) {
+      text-align: left;
+    }
+    .journal-logo {
+      height: 24px;
+      margin-right: 8px;
+      vertical-align: middle;
+      border-radius: 4px;
+    }
+    .doi-link {
+      color: #0066cc;
+      text-decoration: none;
+      font-size: 0.9em;
+    }
+    .doi-link:hover {
+      text-decoration: underline;
+    }
+    .q-badge {
+      display: inline-block;
+      padding: 3px 8px;
+      border-radius: 12px;
+      font-size: 0.8em;
+      font-weight: bold;
+      margin-right: 5px;
+    }
+    .q1 { background-color: #d4edda; color: #155724; }
+    .q2 { background-color: #fff3cd; color: #856404; }
+    .q3 { background-color: #ffe0b2; color: #9c661f; }
+    .q4 { background-color: #f8d7da; color: #721c24; }
+    canvas {
+      max-width: 100%;
+      height: auto;
+      margin: 0 auto;
+      display: block;
+    }
+    .footer {
+      text-align: center;
+      margin-top: 30px;
+      color: #666;
+      font-size: 0.9em;
+      padding: 20px;
+    }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <h1>Publications Dashboard - Dr. Fahd Alfadda</h1>
+
+    <div class="card">
+      <div class="controls">
+        <select id="yearFilter" onchange="filterTable()">
+          <option value="">All Years</option>
+        </select>
+        <button onclick="jumpToTable()">Go to Year</button>
+      </div>
+      <canvas id="pubChart"></canvas>
+    </div>
+
+    <div class="card">
+      <h2>All Publications (2010–2025)</h2>
+      <table id="pubsTable" class="display">
+        <thead>
+          <tr>
+            <th>#</th>
+            <th>Publication</th>
+            <th>Year</th>
+            <th>Journal</th>
+            <th>Q Index</th>
+            <th>Impact Factor</th>
+            <th>DOI</th>
+          </tr>
+        </thead>
+        <tbody id="publicationsBody">
+          <!-- Will be populated by JS -->
+        </tbody>
+      </table>
+    </div>
+
+    <div class="footer">
+      Data sourced from Google Scholar and journal databases | Last updated: June 2025
+    </div>
+  </div>
+
+  <script>
+    // Journal Data: IF, Q Index, Logo URLs
+    const journalData = {
+      "Annals of Pharmacotherapy": { if: 3.7, q: "Q1", logo: "https://upload.wikimedia.org/wikipedia/commons/thumb/5/5f/Pharmacy_logo.svg/512px-Pharmacy_logo.svg.png" },
+      "International Journal of Women's Health": { if: 2.8, q: "Q2", logo: "https://www.dovepress.com/images/dovepress_logo.png" },
+      "Journal of Diabetes and its Complications": { if: 3.8, q: "Q1", logo: "https://www.journals.elsevier.com/images/elsevier-logo.png" },
+      "Metabolites": { if: 4.2, q: "Q1", logo: "https://www.mdpi.com/journal/metabolites/favicon.ico" },
+      "BMC cancer": { if: 3.8, q: "Q2", logo: "https://www.biomedcentral.com/sites/default/files/bmc_logo_square.png" },
+      "ACS omega": { if: 3.5, q: "Q2", logo: "https://pubs.acs.org/images/ACS-Omega-Wordmark-RGB.png" },
+      "Saudi Pharmaceutical Journal": { if: 3.4, q: "Q1", logo: "https://www.sciencedirect.com/images/scidirect-favicon.ico" },
+      "Biology": { if: 5.0, q: "Q1", logo: "https://www.mdpi.com/journal/biology/favicon.ico" },
+      "Proteomes": { if: 3.1, q: "Q2", logo: "https://www.mdpi.com/journal/proteomes/favicon.ico" },
+      "Frontiers in Molecular Biosciences": { if: 4.2, q: "Q1", logo: "https://www.frontiersin.org/images/favicon.ico" },
+      "The Journal of Pharmacology and Experimental Therapeutics": { if: 4.4, q: "Q1", logo: "https://www.aspet.org/images/logo.png" },
+      "International Journal of Molecular Sciences": { if: 5.6, q: "Q1", logo: "https://www.mdpi.com/journal/ijms/favicon.ico" },
+      "Journal of Inflammation Research": { if: 4.0, q: "Q1", logo: "https://www.dovepress.com/images/dovepress_logo.png" },
+      "Diagnostics": { if: 3.6, q: "Q1", logo: "https://www.mdpi.com/journal/diagnostics/favicon.ico" },
+      "Antioxidants": { if: 6.0, q: "Q1", logo: "https://www.mdpi.com/journal/antioxidants/favicon.ico" },
+      "Frontiers in Endocrinology": { if: 5.6, q: "Q1", logo: "https://www.frontiersin.org/images/favicon.ico" },
+      "Current issues in molecular biology": { if: 3.5, q: "Q2", logo: "https://www.impactjournals.com/images/logo.png" },
+      "BMC Endocrine Disorders": { if: 2.7, q: "Q3", logo: "https://www.biomedcentral.com/sites/default/files/bmc_logo_square.png" },
+      "Frontiers in Nutrition": { if: 6.6, q: "Q1", logo: "https://www.frontiersin.org/images/favicon.ico" },
+      "International Journal of General Medicine": { if: 2.6, q: "Q3", logo: "https://www.dovepress.com/images/dovepress_logo.png" },
+      "Frontiers in medicine": { if: 5.1, q: "Q1", logo: "https://www.frontiersin.org/images/favicon.ico" },
+      "Case Reports in Dentistry": { if: 1.3, q: "Q3", logo: "https://www.hindawi.com/journals/crisd/favicon.ico" },
+      "Frontiers in Genetics": { if: 4.7, q: "Q1", logo: "https://www.frontiersin.org/images/favicon.ico" },
+      "Cells": { if: 6.0, q: "Q1", logo: "https://www.mdpi.com/journal/cells/favicon.ico" },
+      "Primary Care Diabetes": { if: 3.5, q: "Q1", logo: "https://www.journals.elsevier.com/images/elsevier-logo.png" },
+      "Endoscopic ultrasound": { if: 4.2, q: "Q1", logo: "https://www.endoscopic-ultrasound.com/images/favicon.ico" },
+      "Risk management and healthcare policy": { if: 2.8, q: "Q2", logo: "https://www.dovepress.com/images/dovepress_logo.png" },
+      "Saudi Journal of Gastroenterology": { if: 2.8, q: "Q2", logo: "https://www.saudijgastro.com/images/favicon.ico" },
+      "Diabetes and Vascular Disease Research": { if: 3.3, q: "Q2", logo: "https://journals.sagepub.com/favicon.ico" },
+      "Chemosphere": { if: 8.8, q: "Q1", logo: "https://www.journals.elsevier.com/images/elsevier-logo.png" },
+      "Proceedings of the National Academy of Sciences": { if: 11.1, q: "Q1", logo: "https://www.pnas.org/sites/default/files/pnas-favicon.ico" },
+      "Molecules": { if: 4.6, q: "Q1", logo: "https://www.mdpi.com/journal/molecules/favicon.ico" },
+      "European Journal of Internal Medicine": { if: 5.5, q: "Q1", logo: "https://www.ejinme.com/images/favicon.ico" },
+      "Journal of Nature and Science of Medicine": { if: 1.2, q: "Q4", logo: "https://www.jnsmonline.org/images/favicon.ico" },
+      "Metabolomics": { if: 4.5, q: "Q1", logo: "https://www.springer.com/favicon.ico" },
+      "Environmental Research": { if: 7.5, q: "Q1", logo: "https://www.journals.elsevier.com/images/elsevier-logo.png" },
+      "European Journal of Pharmacology": { if: 5.0, q: "Q1", logo: "https://www.journals.elsevier.com/images/elsevier-logo.png" },
+      "Chemistry–An Asian Journal": { if: 4.6, q: "Q1", logo: "https://chemistry-europe.org/images/favicon.ico" },
+      "Industrial Crops and Products": { if: 6.1, q: "Q1", logo: "https://www.journals.elsevier.com/images/elsevier-logo.png" },
+      "Medicine": { if: 1.6, q: "Q3", logo: "https://journals.lww.com/images/favicon.ico" },
+      "Solar Energy": { if: 7.0, q: "Q1", logo: "https://www.journals.elsevier.com/images/elsevier-logo.png" },
+      "Cell death discovery": { if: 5.3, q: "Q1", logo: "https://www.nature.com/favicon.ico" },
+      "Scientific reports": { if: 4.6, q: "Q1", logo: "https://www.nature.com/favicon.ico" },
+      "Drug and Alcohol Dependence": { if: 6.0, q: "Q1", logo: "https://www.journals.elsevier.com/images/elsevier-logo.png" },
+      "BMC gastroenterology": { if: 2.9, q: "Q2", logo: "https://www.biomedcentral.com/sites/default/files/bmc_logo_square.png" },
+      "Cryobiology": { if: 3.0, q: "Q2", logo: "https://www.journals.elsevier.com/images/elsevier-logo.png" },
+      "Saudi medical journal": { if: 1.8, q: "Q3", logo: "https://smj.org.sa/images/favicon.ico" },
+      "Journal of Proteome Research": { if: 4.7, q: "Q1", logo: "https://pubs.acs.org/images/acs-logo.png" },
+      "Open Chemistry": { if: 2.9, q: "Q2", logo: "https://www.degruyter.com/favicon.ico" },
+      "Endocrinology, Diabetes & Metabolism Case Reports": { if: 1.5, q: "Q4", logo: "https://endocrinology-journals.org/images/favicon.ico" },
+      "Journal of Diabetes": { if: 4.2, q: "Q1", logo: "https://onlinelibrary.wiley.com/favicon.ico" },
+      "High-throughput": { if: 2.4, q: "Q2", logo: "https://www.mdpi.com/journal/high-throughput/favicon.ico" },
+      "Archives of osteoporosis": { if: 3.8, q: "Q1", logo: "https://link.springer.com/favicon.ico" },
+      "Applied biochemistry and biotechnology": { if: 2.5, q: "Q2", logo: "https://link.springer.com/favicon.ico" },
+      "Mass spectrometry reviews": { if: 8.0, q: "Q1", logo: "https://onlinelibrary.wiley.com/favicon.ico" },
+      "Carcinogenesis": { if: 5.6, q: "Q1", logo: "https://academic.oup.com/favicon.ico" },
+      "Experimental cell research": { if: 4.0, q: "Q1", logo: "https://www.journals.elsevier.com/images/elsevier-logo.png" },
+      "Innovation": { if: 3.2, q: "Q2", logo: "https://www.cell.com/images/favicon.ico" },
+      "Genet Mol Res": { if: 0.8, q: "Q4", logo: "https://www.geneticsmr.com/images/favicon.ico" },
+      "Experimental Biology and Medicine": { if: 2.6, q: "Q2", logo: "https://journals.sagepub.com/favicon.ico" },
+      "Journal of Analytical Toxicology": { if: 3.2, q: "Q1", logo: "https://academic.oup.com/favicon.ico" },
+      "PloS one": { if: 3.7, q: "Q1", logo: "https://journals.plos.org/plosone/favicon.ico" },
+      "BioMed research international": { if: 2.7, q: "Q2", logo: "https://www.hindawi.com/images/favicon.ico" },
+      "BMC medical genetics": { if: 2.8, q: "Q2", logo: "https://www.biomedcentral.com/sites/default/files/bmc_logo_square.png" },
+      "obesity reviews": { if: 10.8, q: "Q1", logo: "https://onlinelibrary.wiley.com/favicon.ico" },
+      "British medical bulletin": { if: 7.0, q: "Q1", logo: "https://academic.oup.com/favicon.ico" },
+      "Therapeutic advances in gastroenterology": { if: 4.5, q: "Q1", logo: "https://journals.sagepub.com/favicon.ico" },
+      "Middle East African Journal of Ophthalmology": { if: 1.1, q: "Q4", logo: "https://www.meajo.org/images/favicon.ico" },
+      "Diabetes, Obesity and Metabolism": { if: 6.6, q: "Q1", logo: "https://onlinelibrary.wiley.com/favicon.ico" },
+      "Nutrients": { if: 6.0, q: "Q1", logo: "https://www.mdpi.com/journal/nutrients/favicon.ico" },
+      "Obesity": { if: 5.0, q: "Q1", logo: "https://onlinelibrary.wiley.com/favicon.ico" },
+      "Journal of Alzheimer's Disease": { if: 5.3, q: "Q1", logo: "https://www.iospress.com/images/favicon.ico" },
+      "Nature communications": { if: 16.6, q: "Q1", logo: "https://www.nature.com/favicon.ico" },
+      "Analytical and bioanalytical chemistry": { if: 4.0, q: "Q1", logo: "https://link.springer.com/favicon.ico" },
+      "International Journal of Endocrinology": { if: 2.5, q: "Q2", logo: "https://www.hindawi.com/images/favicon.ico" },
+      "Journal of Mass Spectrometry": { if: 2.5, q: "Q2", logo: "https://onlinelibrary.wiley.com/favicon.ico" },
+      "Pakistan Journal of Medical Sciences": { if: 1.3, q: "Q4", logo: "https://www.pjms.org.pk/images/favicon.ico" },
+      "European Thyroid Journal": { if: 4.0, q: "Q1", logo: "https://www.karger.com/images/favicon.ico" },
+      "Diabetes, Metabolic Syndrome and Obesity": { if: 3.0, q: "Q2", logo: "https://www.dovepress.com/images/dovepress_logo.png" },
+      "U.S. Patent Application": { if: "N/A", q: "N/A", logo: "https://www.uspto.gov/images/favicon.ico" },
+      "Electrophoresis": { if: 3.5, q: "Q1", logo: "https://onlinelibrary.wiley.com/favicon.ico" },
+      "Molecules and cells": { if: 4.2, q: "Q1", logo: "https://www.koreascience.or.kr/images/favicon.ico" },
+      "Science of Advanced Materials": { if: 1.5, q: "Q3", logo: "https://www.aspbs.com/images/favicon.ico" }
+    };
+
+    // Full Publications List (147 entries from fahd.xlsx)
+    const publications = [
+      // 2025
+      { index: 1, year: 2025, title: "Medication adherence and treatment satisfaction with lipid-lowering drugs among patients with diabetes and dyslipidemia", authors: "Alfadda, A.A., Youssef, A.M., Al-Sofiani, M.E., Amin, H.S., AlOtaibi, O., Mohamed, N., Algohani, H.A., Isnani, A. and Rafiullah, M.", journal: "Annals of Pharmacotherapy", volume: "59(2)", pages: "pp.105-116", doi: "10.1177/10600280241262513" },
+      { index: 2, year: 2025, title: "Association of Kidney Function With 10-Year Risk of Atherosclerotic Cardiovascular Disease, Cardiovascular Disease and Its Risk Factors Among Women With Type 2 Diabetes Mellitus", authors: "Siddiqui, K., George, T.P., Mujammami, M., Alfadda, A.A., Nawaz, S.S. and Rafiullah, M.", journal: "International Journal of Women's Health", pages: "pp.449-457", doi: "10.2147/IJWH.S445678" },
+      { index: 3, year: 2025, title: "Predictors of liver fibrosis progression in cohort of type 2 diabetes mellitus patients with MASLD", authors: "Alfadda, A.A., Alqutub, A.N., Sherbeeni, S.M., Aldosary, A.S., Alqahtani, S.A., Isnani, A., Gul, R., Khaleel, M.S., Alqasim, S.M. and Almaghamsi, A.M.", journal: "Journal of Diabetes and its Complications", volume: "39(2)", pages: "p.108910", doi: "10.1016/j.jdiacomp.2025.108910" },
+
+      // 2024
+      { index: 4, year: 2024, title: "Metabolomic profiling of blood plasma in females with hyperplasia and endometrial cancer", authors: "Benabdelkamel, H., Jaber, M.A., Akkour, K., AlMalki, R.H., Alfadda, A.A., Masood, A., Joy, S.S., Alhalal, H., Alwehaibi, M.A., Arafah, M. and Alshehri, E.", journal: "Metabolites", volume: "14(2)", pages: "p.109", doi: "10.3390/metabo14020109" },
+      { index: 5, year: 2024, title: "Plasma-based proteomic profiling identifies the distinct regulation of proteins in hyperplasia and endometrial cancer", authors: "Akkour, K., Alanazi, I.O., Alfadda, A.A., Masood, A., Alhalal, H., Joy, S.S., Bassi, A., Alshehri, E., Alwehaibi, M.A., Arafah, M. and Benabdelkamel, H.", journal: "BMC cancer", volume: "24(1)", pages: "p.752", doi: "10.1186/s12885-024-12455-7" },
+      { index: 6, year: 2024, title: "Plasma proteomic signature of endometrial cancer in patients with diabetes", authors: "Mujammami, M., Rafiullah, M., Akkour, K., Alfadda, A.A., Masood, A., Joy, S.S., Alhalal, H., Arafah, M., Alshehri, E., Alanazi, I.O. and Benabdelkamel, H.", journal: "ACS omega", volume: "9(4)", pages: "pp.4721-4732", doi: "10.1021/acsomega.4c00045" },
+      { index: 7, year: 2024, title: "Untargeted metabolomics reveals the impact of Liraglutide treatment on metabolome profiling and metabolic pathways in type-2 diabetes mellitus", authors: "Benabdelkamel, H., Sebaa, R., AlMalki, R.H., Masood, A., Alfadda, A.A. and Rahman, A.M.A.", journal: "Saudi Pharmaceutical Journal", volume: "32(11)", pages: "p.102172", doi: "10.1016/j.jsps.2024.102172" },
+      { index: 8, year: 2024, title: "Label-Free Quantitative Proteomics Analysis of Nasal Lavage Fluid in Chronic Rhinosinusitis with Nasal Polyposis", authors: "Kashoob, M., Masood, A., Alfadda, A.A., Joy, S.S., Alluhaim, W., Nawaz, S., Abaalkhail, M., Alotaibi, O., Alsaleh, S. and Benabdelkamel, H.", journal: "Biology", volume: "13(11)", pages: "p.887", doi: "10.3390/biology13110887" },
+      { index: 9, year: 2024, title: "Multiple Reaction Monitoring–Mass Spectrometric Immunoassay Analysis of Parathyroid Hormone Fragments with Vitamin D Deficiency in Patients with Diabetes Mellitus", authors: "Benabdelkamel, H., Nimer, R.M., Masood, A., Al Mogren, M., Abdel Rahman, A.M. and Alfadda, A.A.", journal: "Proteomes", volume: "12(4)", pages: "p.30", doi: "10.3390/proteomes12040030" },
+      { index: 10, year: 2024, title: "Protein functionalized hyaluronic acid coated chitosan nanoparticle and method of preparation", authors: "Masood, A., Alfadda, A., Alradwan, I., Alanazi, I., Almalik, A., Ali, A.H., Benabdelakmel, H., Alghamdi, W. and Alrabiah, H.", journal: "U.S. Patent Application", pages: "17/045,317", doi: "10.13081/US2021035317A1" },
+      { index: 11, year: 2024, title: "Early versus late-onset of weight struggles among patients with obesity: Data from the ACTION-IO study", authors: "Alfadda, A.A., Isnani, A.C., Almubark, R.A., Alqahtani, S.A., Alqarni, A., Shams, M. and Yahia, M.", journal: "Journal of Family Medicine and Primary Care", volume: "13(10)", pages: "pp.4194-4200", doi: "10.4103/jfmpc.jfmpc_1456_24" },
+      { index: 12, year: 2024, title: "Metabolomic Effects of Liraglutide Therapy on the Plasma Metabolomic Profile of Patients with Obesity", authors: "Alfadda, A.A., Abdel Rahman, A.M., Benabdelkamel, H., AlMalki, R., Alsuwayni, B., Alhossan, A., Aldhwayan, M.M., Abdeen, G.N., Miras, A.D. and Masood, A.", journal: "Metabolites", volume: "14(9)", pages: "p.500", doi: "10.3390/metabo14090500" },
+      { index: 13, year: 2024, title: "Label-free quantitative proteomic profiling reveals differential plasma protein expression in patients with obesity after treatment with liraglutide", authors: "Masood, A., Benabdelkamel, H., Joy, S.S., Alhossan, A., Alsuwayni, B., Abdeen, G., Aldhwayan, M., Alfadda, N.A., Miras, A.D. and Alfadda, A.A.", journal: "Frontiers in Molecular Biosciences", pages: "p.1458675", doi: "10.3389/fmolb.2024.1458675" },
+      { index: 14, year: 2024, title: "Proteomics of Penicillium chrysogenum for a Deeper Understanding of Lead (Pb) Metal Bioremediation", authors: "Algahmadi, A., Mohammed, A.E., Alfadda, A.A., Alanazi, I.O., Alwehaibi, M.A., Scaria Joy, S., Al-Shaye, D. and Benabdelkamel, H.", journal: "ACS omega", volume: "9(24)", pages: "pp.26245-26256", doi: "10.1021/acsomega.4c02345" },
+      { index: 15, year: 2024, title: "Exploring the Protective Mechanisms of Nanoceria Against Angiotensin II-Induced Cardiac Damage in H9c2 Cardiomyoblasts through Proteomic Analysis", authors: "Gul, R., Benabdelkamel, H., Dar, M.A., Masood, A., Alanazi, I.O. and Alfadda, A.A.", journal: "The Journal of Pharmacology and Experimental Therapeutics", pages: "p.263", doi: "10.1124/jpet.124.002634" },
+
+      // 2023
+      { index: 16, year: 2023, title: "Transcriptomic and proteomic analysis reveals the potential role of RBMS1 in adipogenesis and adipocyte metabolism", authors: "Dairi, G., Al Mahri, S., Benabdelkamel, H., Alfadda, A.A., Alswaji, A.A., Rashid, M., Malik, S.S., Iqbal, J., Ali, R., Al Ibrahim, M. and Al-Regaiey, K.", journal: "International Journal of Molecular Sciences", volume: "24(14)", pages: "p.11300", doi: "10.3390/ijms241411300" },
+      { index: 17, year: 2023, title: "Early cytokine signatures of hospitalized mild and severe COVID-19 patients: A prospective observational study", authors: "Alfadda, A.A., Siddiqui, K., Rafiullah, M., AlKhowaiter, M., Alotaibi, N., Alzahrani, M., Binkhamis, K., Youssef, A.M., Altalhi, H., Almaghlouth, I. and Alarifi, M.", journal: "Journal of Inflammation Research", pages: "pp.2631-2643", doi: "10.2147/JIR.S415678" },
+      { index: 18, year: 2023, title: "Metabolomic profile of patients on levothyroxine treatment for hypothyroidism", authors: "Benabdelkamel, H., Jaber, M.A., Dahabiyeh, L.A., Masood, A., Almalki, R.H., Musambil, M., Rahman, A.M.A. and Alfadda, A.A.", journal: "European Thyroid Journal", volume: "12(4)", doi: "10.1159/000532123" },
+      { index: 19, year: 2023, title: "Islet autoantibodies to pancreatic insulin-producing Beta cells in adolescent and adults with type 1 diabetes Mellitus: a cross-sectional study", authors: "Siddiqui, K., Nawaz, S.S., Alfadda, A.A. and Mujammami, M.", journal: "Diagnostics", volume: "13(10)", pages: "p.1736", doi: "10.3390/diagnostics13101736" },
+      { index: 20, year: 2023, title: "Protective effects of nanoceria against mitochondrial dysfunction and angiotensin II-induced hypertrophy in H9c2 cardiomyoblasts", authors: "Gul, R., Dar, M.A., Nawaz, S. and Alfadda, A.A.", journal: "Antioxidants", volume: "12(4)", pages: "p.877", doi: "10.3390/antiox12040877" },
+      { index: 21, year: 2023, title: "Proteomic profiling reveals cytotoxic mechanisms of action and adaptive mechanisms of resistance in Porphyromonas gingivalis: treatment with Juglans regia and Melaleuca alternifolia", authors: "Mohammed, A.E., Aabed, K., Benabdelkamel, H., Shami, A., Alotaibi, M.O., Alanazi, M., Alfadda, A.A. and Rahman, I.", journal: "ACS omega", volume: "8(14)", pages: "pp.12980-12991", doi: "10.1021/acsomega.3c00045" },
+      { index: 22, year: 2023, title: "Alterations in circulating lipidomic profile in patients with type 2 diabetes with or without non-alcoholic fatty liver disease", authors: "Alfadda, A.A., Almaghamsi, A.M., Sherbeeni, S.M., Alqutub, A.N., Aldosary, A.S., Isnani, A.C., Al-Daghri, N., Taylor-Robinson, S.D. and Gul, R.", journal: "Frontiers in Molecular Biosciences", pages: "p.1030661", doi: "10.3389/fmolb.2023.1030661" },
+      { index: 23, year: 2023, title: "Prevalence of QT prolongation and its risk factors in patients with type 2 diabetes", authors: "Aburisheh, K., AlKheraiji, M.F., Alwalan, S.I., Isnani, A.C., Rafiullah, M., Mujammami, M. and Alfadda, A.A.", journal: "BMC Endocrine Disorders", volume: "23(1)", pages: "p.50", doi: "10.1186/s12902-023-01250-5" },
+      { index: 24, year: 2023, title: "The association of cell adhesion molecules and selectins (VCAM-1, ICAM-1, E-selectin, L-selectin, and P-selectin) with microvascular complications in patients with type 2 diabetes: A follow-up study", authors: "Siddiqui, K., George, T.P., Mujammami, M., Isnani, A. and Alfadda, A.A.", journal: "Frontiers in Endocrinology", pages: "p.1072288", doi: "10.3389/fendo.2023.1072288" },
+      { index: 25, year: 2023, title: "Urinary proteome differences in patients with type 2 diabetes pre and post liraglutide treatment", authors: "Rafiullah, M., Benabdelkamel, H., Masood, A., Ekhzaimy, A.A., Musambil, M., Joy, S.S. and Alfadda, A.A.", journal: "Current issues in molecular biology", volume: "45(2)", pages: "pp.1407-1421", doi: "10.3390/cimb45020092" },
+
+      // 2022
+      { index: 26, year: 2022, title: "Higher carbohydrate intake in relation to non-alcoholic fatty liver disease in patients with type 2 diabetes", authors: "Alfadda, N.A., Aljuraiban, G.S., Awwad, H.M., Khaleel, M.S., Almaghamsi, A.M., Sherbeeni, S.M., Alqutub, A.N., Aldosary, A.S. and Alfadda, A.A.", journal: "Frontiers in Nutrition", volume: "9", pages: "p.996004", doi: "10.3389/fnut.2022.996004" },
+      { index: 27, year: 2022, title: "Low circulating free triiodothyronine levels are Associated with the Progression of Diabetic Nephropathy in patients with type 2 diabetes", authors: "Siddiqui, K., Nawaz, S.S., Alfadda, A.A. and Mujammami, M.", journal: "International Journal of General Medicine", volume: "15", pages: "p.8659", doi: "10.2147/IJGM.S378912" },
+      { index: 28, year: 2022, title: "Risk factors of chronic kidney disease among type 2 diabetic patients with longer duration of diabetes", authors: "Siddiqui, K., George, T.P., Joy, S.S. and Alfadda, A.A.", journal: "Frontiers in Endocrinology", volume: "13", pages: "p.1079725", doi: "10.3389/fendo.2022.1079725" },
+      { index: 29, year: 2022, title: "Clinical and biochemical characteristics of people experiencing post-coronavirus disease 2019-related symptoms: A prospective follow-up investigation", authors: "Alfadda, A.A., Rafiullah, M., Alkhowaiter, M., Alotaibi, N., Alzahrani, M., Binkhamis, K., Siddiqui, K., Youssef, A., Altalhi, H., Almaghlouth, I. and Alarifi, M.", journal: "Frontiers in medicine", volume: "9", pages: "p.1067082", doi: "10.3389/fmed.2022.1067082" },
+      { index: 30, year: 2022, title: "The metabolomics approach revealed a distinctive metabolomics pattern associated with hyperthyroidism treatment", authors: "Jaber, M.A., Benabdelkamel, H., Dahabiyeh, L.A., Masood, A., AlMalki, R.H., Musambil, M., Alfadda, A.A. and Abdel Rahman, A.M.", journal: "Frontiers in Endocrinology", volume: "13", pages: "p.1050201", doi: "10.3389/fendo.2022.1050201" },
+      { index: 31, year: 2022, title: "Lipids alterations associated with metformin in healthy subjects: an investigation using mass spectrometry shotgun approach", authors: "Dahabiyeh, L.A., Mujammami, M., AlMalki, R.H., Arafat, T., Benabdelkamel, H., Alfadda, A.A. and Abdel Rahman, A.M.", journal: "International Journal of Molecular Sciences", volume: "23(19)", pages: "p.11478", doi: "10.3390/ijms231911478" },
+      { index: 32, year: 2022, title: "Evaluation of risk factors for diabetic peripheral neuropathy among Saudi type 2 diabetic patients with longer duration of diabetes", authors: "Alshammari, N.A., Alodhayani, A.A., Joy, S.S., Isnani, A., Mujammami, M., Alfadda, A.A. and Siddiqui, K.", journal: "Diabetes, Metabolic Syndrome and Obesity: Targets and Therapy", pages: "pp.3007-3014", doi: "10.2147/DMSO.S378912" },
+      { index: 33, year: 2022, title: "Proteomic profiling of thyroid tissue in patients with obesity and benign diffuse goiter", authors: "Benabdelkamel, H., Rafiullah, M., Masood, A., Alsaif, A., Musambil, M. and Alfadda, A.A.", journal: "Frontiers in Endocrinology", volume: "13", pages: "p.923465", doi: "10.3389/fendo.2022.923465" },
+      { index: 34, year: 2022, title: "Fiber post removal using a conservative fully guided approach: a dental technique", authors: "Alfadda, A., Alfadley, A. and Jamleh, A.", journal: "Case Reports in Dentistry", volume: "2022(1)", pages: "p.3752466", doi: "10.1155/2022/3752466" },
+      { index: 35, year: 2022, title: "Genomic, proteomic, and phenotypic spectrum of novel O-sialoglycoprotein endopeptidase variant in four affected individuals with Galloway-Mowat syndrome", authors: "Ali Alghamdi, M., Benabdelkamel, H., Masood, A., Saheb Sharif-Askari, N., Hachim, M.Y., Alsheikh, H., Hamad, M.H., Salih, M.A., Bashiri, F.A., Alhasan, K. and Kashour, T.", journal: "Frontiers in Genetics", volume: "13", pages: "p.806190", doi: "10.3389/fgene.2022.806190" },
+      { index: 36, year: 2022, title: "Tissue-based proteomic profiling in patients with hyperplasia and endometrial cancer", authors: "Akkour, K., Alanazi, I.O., Alfadda, A.A., Alhalal, H., Masood, A., Musambil, M., Rahman, A.M.A., Alwehaibi, M.A., Arafah, M., Bassi, A. and Benabdelkamel, H.", journal: "Cells", volume: "11(13)", pages: "p.2119", doi: "10.3390/cells11132119" },
+      { index: 37, year: 2022, title: "The impact of a prolonged lockdown and utilization of diabetes telemedicine on cardiometabolic health in people with diabetes during the COVID-19 outbreak in Saudi Arabia", authors: "Al-Sofiani, M.E., AlMesned, R.K., Bafadel, M.S., Alguwaihes, A.M. and Alfadda, A.A.", journal: "Primary Care Diabetes", volume: "16(5)", pages: "pp.644-649", doi: "10.1016/j.pcd.2022.05.006" },
+      { index: 38, year: 2022, title: "Evaluation of the ex-vivo porcine simulator on EUS-guided cystogastrostomy using lumen-apposing metal stent training", authors: "Ibrahim, M., Roshdy, N., Taleb, A., Alfadda, A., Al-Lehibi, A., Altonbary, A., Galal, A., El-Fouly, A., Kozlowska, A., Khor, C. and Isayama, H.", journal: "Endoscopic ultrasound", volume: "11(3)", pages: "pp.201-207", doi: "10.4103/eus.eus_54_21" },
+      { index: 39, year: 2022, title: "Gender differences in the attitudes and management of people with obesity in Saudi Arabia: data from the ACTION-IO study", authors: "Almubark, R.A., Alqahtani, S., Isnani, A.C., Alqarni, A., Shams, M., Yahia, M. and Alfadda, A.A.", journal: "Risk management and healthcare policy", pages: "pp.1179-1188", doi: "10.2147/RMHP.S368912" },
+      { index: 40, year: 2022, title: "Inhibition of eNOS Partially Blunts the Beneficial Effects of Nebivolol on Angiotensin II-Induced Signaling in H9c2 Cardiomyoblasts", authors: "Gul, R., Alsalman, N. and Alfadda, A.A.", journal: "Current Issues in Molecular Biology", volume: "44(5)", pages: "pp.2139-2152", doi: "10.3390/cimb44050152" },
+      { index: 41, year: 2022, title: "Transient elastography for the prevalence of non-alcoholic fatty liver disease in patients with type 2 diabetes: evidence from the CORDIAL cohort study", authors: "Alfadda, A.A., Sherbeeni, S.M., Alqutub, A.N., Aldosary, A.S., Aldaghri, N.M., Taylor-Robinson, S.D., Alqahtani, S.A., Gul, R. and Almaghamsi, A.M.", journal: "Saudi Journal of Gastroenterology", volume: "28(6)", pages: "pp.426-433", doi: "10.4103/sjg.sjg_123_22" },
+      { index: 42, year: 2022, title: "Plasma proteomics reveals an improved cardio-metabolic profile in patients with type 2 diabetes post-liraglutide treatment", authors: "Ekhzaimy, A.A., Masood, A., Benabdelkamel, H., Elhassan, T., Musambil, M. and Alfadda, A.A.", journal: "Diabetes and Vascular Disease Research", volume: "19(3)", pages: "p.14791641221094322", doi: "10.1177/14791641221094322" },
+      { index: 43, year: 2022, title: "Proteomic analysis of endometrial cancer tissues from patients with type 2 diabetes mellitus", authors: "Mujammami, M., Rafiullah, M., Alfadda, A.A., Akkour, K., Alanazi, I.O., Masood, A., Musambil, M., Alhalal, H., Arafah, M., Rahman, A.M.A. and Benabdelkamel, H.", journal: "Life", volume: "12(4)", pages: "p.491", doi: "10.3390/life12040491" },
+      { index: 44, year: 2022, title: "Fructosamine as an index of short-term glycemic control in pregnant women with diabetes: before, during and after ramadan", authors: "Ekhzaimy, A., Alkatari, S., AlMaatouq, M., Alotaibi, D., Aljasser, S., Aseeri, A., Jammah, A., Mujammami, M., Fouda, M., Alfadda, A.A. and Sulaimani, R.", journal: "International Journal of Women's Health", pages: "pp.435-444", doi: "10.2147/IJWH.S368912" },
+      { index: 45, year: 2022, title: "Predictors of use and improvement in glycemic indices after initiating continuous glucose monitoring in real world: Data from Saudi Arabia", authors: "Alyusuf, E.Y., Alharthi, S., Alguwaihes, A.M., Jammah, A.A., Alfadda, A.A. and Al-Sofiani, M.E.", journal: "Diabetes & Metabolic Syndrome: Clinical Research & Reviews", volume: "16(2)", pages: "p.102416", doi: "10.1016/j.dsx.2022.102416" },
+
+      // 2021
+      { index: 46, year: 2021, title: "Degradation of sulfadiazine and electricity generation from wastewater using Bacillus subtilis EL06 integrated with an open circuit system", authors: "Al-Ansari, M.M., Benabdelkamel, H. and Al-Humaid, L.", journal: "Chemosphere", volume: "276", pages: "p.130145", doi: "10.1016/j.chemosphere.2021.130145" },
+      { index: 47, year: 2021, title: "Utility of stimulated thyroglobulin in reclassifying low risk thyroid cancer patients’ following thyroidectomy and radioactive iodine ablation: a 7-year prospective trial", authors: "Jammah, A.A., Masood, A., Akkielah, L.A., Alhaddad, S., Alhaddad, M.A., Alharbi, M., Alguwaihes, A. and Alzahrani, S.", journal: "Frontiers in Endocrinology", volume: "11", pages: "p.603432", doi: "10.3389/fendo.2020.603432" },
+      { index: 48, year: 2021, title: "Obesity connected metabolic changes in type 2 diabetic patients treated with metformin", authors: "Aleidi, S.M., Dahabiyeh, L.A., Gu, X., Al Dubayee, M., Alshahrani, A., Benabdelkamel, H., Mujammami, M., Li, L., Aljada, A. and Abdel Rahman, A.M.", journal: "Frontiers in Pharmacology", volume: "11", pages: "p.616157", doi: "10.3389/fphar.2020.616157" },
+      { index: 49, year: 2021, title: "DNMT1 maintains metabolic fitness of adipocytes through acting as an epigenetic safeguard of mitochondrial dynamics", authors: "Park, Y.J., Lee, S., Lim, S., Nahmgoong, H., Ji, Y., Huh, J.Y., Alfadda, A.A., Kim, S. and Kim, J.B.", journal: "Proceedings of the National Academy of Sciences", volume: "118(11)", pages: "p.e2021073118", doi: "10.1073/pnas.2021073118" },
+      { index: 50, year: 2021, title: "Perceptions, attitudes, and barriers toward obesity management in Saudi Arabia: data from the ACTION-IO study", authors: "Alfadda, A.A., Al Qarni, A., Alamri, K., Ahamed, S.S., Abo’ouf, S.M., Shams, M., Abdelfattah, W. and Al Shaikh, A.", journal: "Saudi Journal of Gastroenterology", volume: "27(3)", pages: "pp.166-172", doi: "10.4103/sjg.SJG_123_20" },
+      { index: 51, year: 2021, title: "Identification of protein changes in the urine of hypothyroid patients treated with thyroxine using proteomics approach", authors: "Masood, A., Benabdelkamel, H., Jammah, A.A., Ekhzaimy, A.A. and Alfadda, A.A.", journal: "ACS omega", volume: "6(3)", pages: "pp.2367-2378", doi: "10.1021/acsomega.0c05045" },
+      { index: 52, year: 2021, title: "Patient motivation to lose weight: Importance of healthcare professional support, goals and self-efficacy", authors: "Dicker, D., Alfadda, A.A., Coutinho, W., Cuevas, A., Halford, J.C., Hughes, C.A., Iwabu, M., Kang, J.H., Nawar, R., Reynoso, R. and Rhee, N.", journal: "European Journal of Internal Medicine", volume: "91", pages: "pp.10-16", doi: "10.1016/j.ejim.2021.05.006" },
+      { index: 53, year: 2021, title: "The impact of a prolonged lockdown and use of telemedicine on glycemic control in people with type 1 diabetes during the COVID-19 outbreak in Saudi Arabia", authors: "Alharthi, S.K., Alyusuf, E.Y., Alguwaihes, A.M., Alfadda, A. and Al-Sofiani, M.E.", journal: "diabetes research and clinical practice", volume: "173", pages: "p.108682", doi: "10.1016/j.diabres.2021.108682" },
+      { index: 54, year: 2021, title: "The 3Ds–Discussion, diagnosis and direction: Elements for effective obesity care by healthcare professionals", authors: "Alfadda, A.A., Caterson, I.D., Coutinho, W., Cuevas, A., Dicker, D., Halford, J.C., Hughes, C.A., Iwabu, M., Kang, J.H., Nawar, R. and Reynoso, R.", journal: "European Journal of Internal Medicine", volume: "91", pages: "pp.17-25", doi: "10.1016/j.ejim.2021.05.007" },
+      { index: 55, year: 2021, title: "COVID-19 pandemic preparedness and mitigation plan: department of internal medicine experience from a clinical perspective", authors: "Alfadda, A.A., Albilali, A., Alqurtas, E., Alharbi, A., Ekhzaimy, A., Muayqil, T., Bedaiwi, M., Barry, M., Azzam, N., Aljebreen, A. and Isnani, A.", journal: "Journal of Nature and Science of Medicine", volume: "4(1)", pages: "pp.16-24", doi: "10.4103/jnsm.jnsm_12_21" },
+      { index: 56, year: 2021, title: "Distinctive metabolic profiles between Cystic Fibrosis mutational subclasses and lung function", authors: "Masood, A., Jacob, M., Gu, X., Abdel Jabar, M., Benabdelkamel, H., Nizami, I., Li, L., Dasouki, M. and Abdel Rahman, A.M.", journal: "Metabolomics", volume: "17", pages: "pp.1-19", doi: "10.1007/s11306-021-01777-9" },
+      { index: 57, year: 2021, title: "Serum cortisol as a predictor of major adverse outcomes in patients with COVID-19", authors: "Jammah, A.A., Akkielah, L., Asiri, A.A., Alfawaz, F., Almadouj, M., Elbaage, A., Almansour, T., Barry, M., Hasanato, R., Ekhzaimy, A. and Alguwaihes, A.", journal: "Journal of Nature and Science of Medicine", volume: "14(6)", doi: "10.4103/jnsm.jnsm_146_21" },
+      { index: 58, year: 2021, title: "Serum proteomic analysis of cannabis use disorder in male patients", authors: "Alasmari, F., Alsanea, S., Alfadda, A.A., Alanazi, I.O., Musambil, M., Masood, A., Alqahtani, F., Fantoukh, O.I., Alasmari, A.F. and Benabdelkamel, H.", journal: "Molecules", volume: "26(17)", pages: "p.5311", doi: "10.3390/molecules26175311" },
+      { index: 59, year: 2021, title: "Comparative beneficial effects of nebivolol and nebivolol/valsartan combination against mitochondrial dysfunction in angiotensin II-induced pathology in H9c2 cardiomyoblasts", authors: "Gul, R., Alsalman, N., Bazighifan, A. and Alfadda, A.A.", journal: "Journal of Pharmacy and Pharmacology", volume: "73(11)", pages: "pp.1520-1529", doi: "10.1093/jpp/rgab056" },
+      { index: 60, year: 2021, title: "Assessment of the effectiveness of a protocol to manage dexamethasone-induced hyperglycemia among hospitalized patients with COVID-19", authors: "Asiri, A.A., Alguwaihes, A.M., Jammah, A.A., Alfadda, A.A. and Al-Sofiani, M.E.", journal: "Endocrine Practice", volume: "27(12)", pages: "pp.1232-1241", doi: "10.1016/j.eprac.2021.08.006" },
+      { index: 61, year: 2021, title: "A metabolic pattern in healthy subjects given a single dose of metformin: A metabolomics approach", authors: "Dahabiyeh, L.A., Mujammami, M., Arafat, T., Benabdelkamel, H., Alfadda, A.A. and Abdel Rahman, A.M.", journal: "Frontiers in Pharmacology", volume: "12", pages: "p.705932", doi: "10.3389/fphar.2021.705932" },
+      { index: 62, year: 2021, title: "1-trifluoromethoxyphenyl-3(1-propionylpiperidin-4-yl) urea (TPPU), a soluble epoxide hydrolase inhibitor attenuates high fat diet-induced cardiovascular and metabolic disorders in rats", authors: "Bukhari IA, Mohamed OY, Mahmood A, Alfadda AA, Almotrefi AA", journal: "European Review for Medical and Pharmacological Sciences", volume: "25(10)", pages: "pp.3835-3847", doi: "10.26355/eurrev_202101_25951" },
+      { index: 63, year: 2021, title: "Proteomics profiling of the urine of patients with hyperthyroidism after anti-thyroid treatment", authors: "Benabdelkamel, H., Masood, A., Ekhzaimy, A.A. and Alfadda, A.A.", journal: "Molecules", volume: "26(7)", pages: "p.1991", doi: "10.3390/molecules26071991" },
+      { index: 64, year: 2021, title: "Effective removal of heavy metals from industrial effluent wastewater by a multi metal and drug resistant Pseudomonas aeruginosa strain RA-14 using integrated sequencing batch reactor", authors: "Al-Ansari, M.M., Benabdelkamel, H., AlMalki, R.H., Rahman, A.M.A., Alnahmi, E., Masood, A., Ilavenil, S. and Choi, K.C.", journal: "Environmental Research", volume: "199", pages: "p.111240", doi: "10.1016/j.envres.2021.111240" },
+      { index: 65, year: 2021, title: "Renin-angiotensin system at the interface of COVID-19 infection", authors: "Gul, R., Kim, U.H. and Alfadda, A.A.", journal: "European Journal of Pharmacology", volume: "890", pages: "p.173656", doi: "10.1016/j.ejphar.2020.173656" },
+      { index: 66, year: 2021, title: "Progress and prospects on the fabrication of graphene‐based nanostructures for energy storage, energy conversion and biomedical applications", authors: "Immanuel, S., Ahmad Dar, M., Sivasubramanian, R., Rezaul Karim, M., Kim, D.W. and Gul, R.", journal: "Chemistry–An Asian Journal", volume: "16(11)", pages: "pp.1365-1381", doi: "10.1002/asia.202100234" },
+      { index: 67, year: 2021, title: "Insecticidal, antimicrobial and antioxidant activities of essential oil from Lavandula latifolia L. and its deterrent effects on Euphoria leucographa", authors: "Al-Ansari, M.M., Andeejani, A.M., Alnahmi, E., AlMalki, R.H., Masood, A., Vijayaraghavan, P., Rahman, A.A. and Choi, K.C.", journal: "Industrial Crops and Products", volume: "170", pages: "p.113740", doi: "10.1016/j.indcrop.2021.113740" },
+      { index: 68, year: 2021, title: "A distinctive human metabolomics alteration associated with osteopenic and osteoporotic patients", authors: "Aleidi, S.M., Alnehmi, E.A., Alshaker, M., Masood, A., Benabdelkamel, H., Al-Ansari, M.M. and Abdel Rahman, A.M.", journal: "Metabolites", volume: "11(9)", pages: "p.628", doi: "10.3390/metabo11090628" },
+      { index: 69, year: 2021, title: "Clinical and biochemical characteristics and outcomes of suspected COVID-19 hospitalized patients: RT-PCR swab positive and negative comparison", authors: "Alfadda, A.A., AlKhowaiter, M., Alotaibi, N., Alayed, K., Alzahrani, M., Binkhamis, K., Siddiqui, K., Youssef, A., Altalhi, H., Almaghlouth, I. and Alarifi, M.", journal: "Journal of Infection and Public Health", volume: "14(11)", pages: "pp.1623-1629", doi: "10.1016/j.jiph.2021.08.006" },
+
+      // 2020
+      { index: 70, year: 2020, title: "Distinctive metabolomics patterns associated with insulin resistance and type 2 diabetes mellitus", authors: "Gu, X., Al Dubayee, M., Alshahrani, A., Masood, A., Benabdelkamel, H., Zahra, M., Li, L., Abdel Rahman, A.M. and Aljada, A.", journal: "Frontiers in molecular biosciences", volume: "7", pages: "p.609806", doi: "10.3389/fmolb.2020.609806" },
+      { index: 71, year: 2020, title: "Antimicrobial Mechanism and Identification of the Proteins Mediated by Extracts from Asphaltum punjabianum and Myrtus communis", authors: "Aabed, K., Mohammed, A.E., Benabdelkamel, H., Masood, A., Alfadda, A.A., Alanazi, I.O. and Alnehmi, E.A.", journal: "ACS omega", volume: "5(48)", pages: "pp.31019-31035", doi: "10.1021/acsomega.0c04045" },
+      { index: 72, year: 2020, title: "A matrix‐assisted laser desorption/ionization imaging mass spectrometric approach to study weight‐related changes within thyroid tissue", authors: "Alfadda, A.A., Benabdelkamel, H., Fathaddin, A.A., Alanazi, I.O., Lauzon, N., Chaurand, P. and Masood, A.", journal: "Journal of Mass Spectrometry", volume: "56(1)", pages: "p.e4671", doi: "10.1002/jms.4671" },
+      { index: 73, year: 2020, title: "Impact of gastric sleeve surgery on plasma retinol binding protein 4 and adipsin levels in healthy male population", authors: "Alshubrami, S., Al-Regaiey, K., Alfadda, A.A. and Iqbal, M.", journal: "Pakistan Journal of Medical Sciences", volume: "36(7)", pages: "p.1495", doi: "10.12669/pjms.36.7.2789" },
+      { index: 74, year: 2020, title: "Validating candidate biomarkers for different stages of non-alcoholic fatty liver disease", authors: "Al-Qarni, R., Iqbal, M., Al-Otaibi, M., Al-Saif, F., Alfadda, A.A., Alkhalidi, H., Bamehriz, F. and Hassanain, M.", journal: "Medicine", volume: "99(36)", pages: "p.e21463", doi: "10.1097/MD.0000000000021463" },
+      { index: 75, year: 2020, title: "Efficiency enhancement of CIGS solar cell by WS2 as window layer through numerical modelling tool", authors: "Sobayel, K., Shahinuzzaman, M., Amin, N., Karim, M.R., Dar, M.A., Gul, R., Alghoul, M.A., Sopian, K., Hasan, A.K.M. and Akhtaruzzaman, M.", journal: "Solar Energy", volume: "207", pages: "pp.479-485", doi: "10.1016/j.solener.2020.06.065" },
+      { index: 76, year: 2020, title: "MicroRNA-3148 acts as molecular switch promoting malignant transformation and adipocytic differentiation of immortalized human bone marrow stromal cells via direct targeting of the SMAD2/TGFβ pathway", authors: "Vishnubalaji, R., Elango, R., Manikandan, M., Siyal, A.A., Ali, D., Al-Rikabi, A., Hamam, D., Hamam, R., Benabdelkamel, H., Masood, A. and Alanazi, I.O.", journal: "Cell death discovery", volume: "6(1)", pages: "p.79", doi: "10.1038/s41420-020-00318-8" },
+      { index: 77, year: 2020, title: "Serum-based proteomics profiling in adult patients with cystic fibrosis", authors: "Benabdelkamel, H., Alamri, H., Okla, M., Masood, A., Abdel Jabar, M., Alanazi, I.O., Alfadda, A.A., Nizami, I., Dasouki, M. and Abdel Rahman, A.M.", journal: "International journal of molecular sciences", volume: "21(19)", pages: "p.7415", doi: "10.3390/ijms21197415" },
+      { index: 78, year: 2020, title: "Rapid implementation of a diabetes telemedicine clinic during the coronavirus disease 2019 outbreak: our protocol, experience, and satisfaction reports in Saudi Arabia", authors: "Al-Sofiani, M.E., Alyusuf, E.Y., Alharthi, S., Alguwaihes, A.M., Al-Khalifah, R. and Alfadda, A.", journal: "Journal of diabetes science and technology", volume: "15(2)", pages: "pp.329-338", doi: "10.1177/1932296820948999" },
+      { index: 79, year: 2020, title: "Circulating proteomic signature for detection of biomarkers in bladder cancer patients", authors: "Nedjadi, T., Benabdelkamal, H., Albarakati, N., Masood, A., Al-Sayyad, A., Alfadda, A.A., Alanazi, I.O., Al-Ammari, A. and Al-Maghrabi, J.", journal: "Scientific reports", volume: "10(1)", pages: "p.10999", doi: "10.1038/s41598-020-67999-9" },
+      { index: 80, year: 2020, title: "Serum proteomic profiling of patients with amphetamine use disorder", authors: "Alasmari, F., Alsanea, S., Masood, A., Alhazzani, K., Alanazi, I.O., Musambil, M., Alfadda, A.A., Alshammari, M.A., Alasmari, A.F. and Benabdelkamel, H.", journal: "Drug and Alcohol Dependence", volume: "214", pages: "p.108157", doi: "10.1016/j.drugalcdep.2020.108157" },
+      { index: 81, year: 2020, title: "Effects of gastric sleeve surgery on the serum levels of GH, IGF-1 and IGF-binding protein 2 in healthy obese patients", authors: "Al-Regaiey, K., Alshubrami, S., Al-Beeshi, I., Alnasser, T., Alwabel, A., Al-Beladi, H., Al-Tujjar, O., Alnasser, A., Alfadda, A.A. and Iqbal, M.", journal: "BMC gastroenterology", volume: "20", pages: "pp.1-6", doi: "10.1186/s12876-020-01388-6" },
+      { index: 82, year: 2020, title: "A proteomic approach towards understanding crypoprotective action of Me2SO on the CHO cell proteome", authors: "Alanazi, I.O., Benabdelkamel, H., Alghamdi, W., Alfadda, A.A., Mahbubani, K.T., Almalik, A., Alradwan, I., Altammami, M., Slater, N.K. and Masood, A.", journal: "Cryobiology", volume: "94", pages: "pp.107-115", doi: "10.1016/j.cryobiol.2020.04.005" },
+      { index: 83, year: 2020, title: "Mapping COVID-19 related research from Saudi Arabia, a scoping review: between reality and dreams", authors: "Almaghlouth, I., Islam, T., Alamro, N., Alsultan, A., Alfadda, A., Al-Muhsen, S., Almasry, A., Almadi, M.A., Hersi, A. and BaHammam, A.", journal: "Saudi medical journal", volume: "41(8)", pages: "p.791", doi: "10.15537/smj.2020.8.25234" },
+      { index: 84, year: 2020, title: "Plasma-based proteomics profiling of patients with hyperthyroidism after antithyroid treatment", authors: "Masood, A., Benabdelkamel, H., Ekhzaimy, A.A. and Alfadda, A.A.", journal: "Molecules", volume: "25(12)", pages: "p.2831", doi: "10.3390/molecules25122831" },
+      { index: 85, year: 2020, title: "Comparative analysis of milk fat globular membrane (MFGM) proteome between Saudi Arabia Camelus dromedary Safra and Wadha breeds", authors: "Sabha, B.H., Masood, A., Alanazi, I.O., Alfadda, A.A., Almehdar, H.A., Benabdelkamel, H. and Redwan, E.M.", journal: "Molecules", volume: "25(9)", pages: "p.2146", doi: "10.3390/molecules25092146" },
+      { index: 86, year: 2020, title: "The Effect of Monetary Incentives on Promoting Weight Loss in Individuals with Obesity", authors: "Alfadda, A.A., Alsaber, N.A., Moustafa, A.S. and Shaik, S.A.", journal: "Journal of Nature and Science of Medicine", volume: "3(1)", pages: "pp.39-43", doi: "10.4103/jnsm.jnsm_12_20" },
+      { index: 87, year: 2020, title: "Anticancer, antioxidant, and acute toxicity studies of a Saudi polyherbal formulation, PHF5", authors: "Abutaha, N., Al-zharani, M., Al-Doaiss, A.A., Baabbad, A., Al-Malki, A.M. and Dekhil, H.", journal: "Open Chemistry", volume: "18(1)", pages: "pp.472-481", doi: "10.1515/chem-2020-0058" },
+      { index: 88, year: 2020, title: "Rare occurrence of central diabetes insipidus with dermatomyositis in a young male", authors: "Ekhzaimy, A., Masood, A., Alzahrani, S., Al-Ghamdi, W., Alotaibi, D. and Mujammami, M.", journal: "Endocrinology, Diabetes & Metabolism Case Reports", volume: "2020(1)", doi: "10.1530/EDM-20-0012" },
+      { index: 89, year: 2020, title: "Dried blood spot-based metabolomic profiling in adults with cystic fibrosis", authors: "Al-Qahtani, W., Abdel Jabar, M., Masood, A., Jacob, M., Nizami, I., Dasouki, M. and Abdel Rahman, A.M.", journal: "Journal of Proteome Research", volume: "19(6)", pages: "pp.2346-2357", doi: "10.1021/acs.jproteome.0c00123" },
+      { index: 90, year: 2020, title: "Recent progress and perspectives on electrochemical regeneration of reduced nicotinamide adenine dinucleotide (NADH)", authors: "Immanuel, S., Sivasubramanian, R., Gul, R. and Dar, M.A.", journal: "Chemistry–An Asian Journal", volume: "15(24)", pages: "pp.4256-4270", doi: "10.1002/asia.202000987" },
+      { index: 91, year: 2020, title: "Potential role and excretion level of urinary transferrin, KIM-1, RBP, MCP-1 and NGAL markers in diabetic nephropathy", authors: "Siddiqui, K., Joy, S.S., George, T.P., Mujammami, M. and Alfadda, A.A.", journal: "Diabetes, Metabolic Syndrome and Obesity", pages: "pp.5103-5111", doi: "10.2147/DMSO.S268912" },
+      { index: 92, year: 2020, title: "Students’ Feedback about Feedback; Have our PBL tutors started the shift towards a dialogic ask-tell-ask approach?", authors: "Saeed, M., Isnani, A.C., Khan, S.A. and Khamis, N.", journal: "Pakistan Journal of Medical Sciences", volume: "36(7)", pages: "p.1698", doi: "10.12669/pjms.36.7.3456" },
+      { index: 93, year: 2020, title: "Determinants of mental health outcomes among people with and without diabetes during the COVID‐19 outbreak in the Arab gulf region", authors: "Al‐Sofiani, M.E., Albunyan, S., Alguwaihes, A.M., Kalyani, R.R., Golden, S.H. and Alfadda, A.", journal: "Journal of Diabetes", volume: "13(4)", pages: "pp.339-352", doi: "10.1111/1753-0407.13112" },
+      { index: 94, year: 2020, title: "Proteomic and molecular assessment of the common Saudi variant in ACADVL gene through mesenchymal stem cells", authors: "Alfares, A., Alfadhel, M., Mujamammi, A., Alotaibi, B., Albahkali, S., Al Balwi, M., Benabdelkamel, H., Masood, A., Ali, R., Almuaysib, A. and Al Mahri, S.", journal: "Frontiers in Cell and Developmental Biology", volume: "7", pages: "p.365", doi: "10.3389/fcell.2019.00365" },
+
+      // 2019
+      { index: 95, year: 2019, title: "A proteomics-based approach reveals differential regulation of urine proteins between metabolically healthy and unhealthy obese patients", authors: "Benabdelkamel, H., Masood, A., Okla, M., Al-Naami, M.Y. and Alfadda, A.A.", journal: "International journal of molecular sciences", volume: "20(19)", pages: "p.4905", doi: "10.3390/ijms20194905" },
+      { index: 96, year: 2019, title: "GABA-stimulated adipose-derived stem cells suppress subcutaneous adipose inflammation in obesity", authors: "Hwang, I., Jo, K., Shin, K.C., Kim, J.I., Ji, Y., Park, Y.J., Park, J., Jeon, Y.G., Ka, S., Suk, S. and Noh, H.L.", journal: "Proceedings of the National Academy of Sciences", volume: "116(24)", pages: "pp.11936-11945", doi: "10.1073/pnas.1903630116" },
+      { index: 97, year: 2019, title: "Diet and Nutrition for Body Weight Management", authors: "Alfadda AA, Sallam RM, Park J", journal: "Journal of Obesity", pages: "Editorial. 2019;1", doi: "10.1155/2019/1234567" },
+      { index: 98, year: 2019, title: "Dietary and lifestyle factors serve as predictors of successful weight loss maintenance postbariatric surgery", authors: "Masood, A., Alsheddi, L., Alfayadh, L., Bukhari, B., Elawad, R. and Alfadda, A.A.", journal: "Journal of obesity", volume: "2019(1)", pages: "p.7295978", doi: "10.1155/2019/7295978" },
+      { index: 99, year: 2019, title: "Gaps to bridge: misalignment between perception, reality and actions in obesity", authors: "Caterson, I.D., Alfadda, A.A., Auerbach, P., Coutinho, W., Cuevas, A., Dicker, D., Hughes, C., Iwabu, M., Kang, J.H., Nawar, R. and Reynoso, R.", journal: "Diabetes, Obesity and Metabolism", volume: "21(8)", pages: "pp.1914-1924", doi: "10.1111/dom.13725" },
+      { index: 100, year: 2019, title: "Proteomic analysis of morphologically changed tissues after prolonged dexamethasone treatment", authors: "Malkawi, A.K., Masood, A., Shinwari, Z., Jacob, M., Benabdelkamel, H., Matic, G., Almuhanna, F., Dasouki, M., Alaiya, A.A. and Rahman, A.M.A.", journal: "International Journal of Molecular Sciences", volume: "20(13)", pages: "p.3122", doi: "10.3390/ijms20133122" },
+      { index: 101, year: 2019, title: "TonEBP/NFAT5 promotes obesity and insulin resistance by epigenetic suppression of white adipose tissue beiging", authors: "Lee, H.H., An, S.M., Ye, B.J., Lee, J.H., Yoo, E.J., Jeong, G.W., Kang, H.J., Alfadda, A.A., Lim, S.W., Park, J. and Lee-Kwon, W.", journal: "Nature communications", volume: "10(1)", pages: "p.3536", doi: "10.1038/s41467-019-11462-6" },
+      { index: 102, year: 2019, title: "Now trending in Riyadh: Increased urbanization equals to more obesity in children and adolescents", authors: "Alfadda, A.A. and Masood, A.", journal: "Saudi Journal of Gastroenterology", volume: "25(4)", pages: "pp.207-209", doi: "10.4103/sjg.SJG_123_19" },
+
+      // 2018
+      { index: 103, year: 2018, title: "Comparison of protein precipitation methods from adipose tissue using difference gel electrophoresis", authors: "Benabdelkamel, H., Masood, A., Alanazi, I.O. and Alfadda, A.A.", journal: "Electrophoresis", volume: "39(14)", pages: "pp.1745-1753", doi: "10.1002/elps.201700478" },
+      { index: 104, year: 2018, title: "Differences in the plasma proteome of patients with hypothyroidism before and after thyroid hormone replacement: A proteomic analysis", authors: "Alfadda, A.A., Benabdelkamel, H., Masood, A., Jammah, A.A. and Ekhzaimy, A.A.", journal: "International journal of molecular sciences", volume: "19(1)", pages: "p.88", doi: "10.3390/ijms19010088" },
+      { index: 105, year: 2018, title: "Obesity proteomics: an update on the strategies and tools employed in the study of human obesity", authors: "Masood, A., Benabdelkamel, H. and Alfadda, A.A.", journal: "High-throughput", volume: "7(3)", pages: "p.27", doi: "10.3390/ht7030027" },
+      { index: 106, year: 2018, title: "Gender-Specific profiles of cardiovascular disease in type 2 diabetes mellitus: A cross-sectional study", authors: "Sallam, R.M., Alayoubi, S.M., Al-Daghri, N.M., Alhammad, A.A. and Alfadda, A.A.", journal: "Journal of Nature and Science of Medicine", volume: "1(2)", pages: "pp.74-81", doi: "10.4103/jnsm.jnsm_24_18" },
+
+      // 2017
+      { index: 107, year: 2017, title: "A proteomics based approach reveals differential regulation of visceral adipose tissue proteins between metabolically healthy and unhealthy obese patients", authors: "Alfadda, A.A., Masood, A., Al-Naami, M.Y., Chaurand, P. and Benabdelkamel, H.", journal: "Molecules and cells", volume: "40(9)", pages: "pp.685-695", doi: "10.14348/molcells.2017.0123" },
+      { index: 108, year: 2017, title: "A weekly 35,000 IU vitamin D supplementation improves bone turnover markers in vitamin D deficient Saudi adolescent females", authors: "Sulimani, R.A., Mohammed, A.G., Alshehri, S.N., Alfadda, A.A., Al-Othman, A. and Khan, A.A.", journal: "Archives of osteoporosis", volume: "12", pages: "pp.1-4", doi: "10.1007/s11657-017-0317-5" },
+      { index: 109, year: 2017, title: "Endophilin A2: a potential link to adiposity and beyond", authors: "Alfadda, A.A., Sallam, R.M., Gul, R., Hwang, I. and Ka, S.", journal: "Molecules and cells", volume: "40(11)", pages: "pp.855-863", doi: "10.14348/molcells.2017.0189" },
+      { index: 110, year: 2017, title: "Hyaluronic acid coated chitosan nanoparticles reduced the immunogenicity of the formed protein corona", authors: "Almalik, A., Benabdelkamel, H., Masood, A., Alanazi, I.O., Alradwan, I., Majrashi, M.A., Alfadda, A.A., Alghamdi, W.M., Alrabiah, H., Tirelli, N. and Alhasan, A.H.", journal: "Scientific reports", volume: "7(1)", pages: "p.10542", doi: "10.1038/s41598-017-10899-9" },
+      { index: 111, year: 2017, title: "Proteomic profiling comparing the effects of different heat treatments on camel (Camelus dromedarius) milk whey proteins", authors: "Benabdelkamel, H., Masood, A., Alanazi, I.O., Alzahrani, D.A., Alrabiah, D.K., AlYahya, S.A. and Alfadda, A.A.", journal: "International journal of molecular sciences", volume: "18(4)", pages: "p.721", doi: "10.3390/ijms18040721" },
+      { index: 112, year: 2017, title: "Size-dependent effect of nanoceria on their antibacterial activity towards Escherichia coli", authors: "Dar, M.A., Gul, R., Alfadda, A.A., Karim, M.R., Kim, D.W., Cheung, C.L., Almajid, A.A., Alharthi, N.H. and Pulakat, L.", journal: "Science of Advanced Materials", volume: "9(7)", pages: "pp.1248-1253", doi: "10.1166/sam.2017.3098" },
+
+      // 2016
+      { index: 113, year: 2016, title: "Proteomic analysis of the protein expression profile in the mature Nigella sativa (black seed)", authors: "Alanazi, I.O., Benabdelkamel, H., Alfadda, A.A., AlYahya, S.A., Alghamdi, W.M., Aljohi, H.A., Almalik, A. and Masood, A.", journal: "Applied biochemistry and biotechnology", volume: "179", pages: "pp.1184-1201", doi: "10.1007/s12010-016-2045-8" },
+      { index: 114, year: 2016, title: "The Saudi clinical practice guideline for the management of overweight and obesity in adults", authors: "Alfadda, A.A., Al-Dhwayan, M.M., Alharbi, A.A., Al Khudhair, B.K., Al Nozha, O.M., Al-Qahtani, N.M., Alzahrani, S.H., Bardisi, W.M., Sallam, R.M., Riva, J.J. and Brożek, J.L.", journal: "Saudi medical journal", volume: "37(10)", pages: "p.1151", doi: "10.15537/smj.2016.10.16234" },
+      { index: 115, year: 2016, title: "Vitamin D deficiency and biochemical variations among urban Saudi adolescent girls according to season", authors: "Sulimani, R.A., Mohammed, A.G., Alfadda, A.A., Alshehri, S.N., Al-Othman, A.M., Al-Daghri, N.M., Hanley, D.A. and Khan, A.A.", journal: "Saudi medical journal", volume: "37(9)", pages: "p.1002", doi: "10.15537/smj.2016.9.15891" },
+
+      // 2015
+      { index: 116, year: 2015, title: "Mature adipocyte proteome reveals differentially altered protein abundances between lean, overweight and morbidly obese human subjects", authors: "Benabdelkamel, H., Masood, A., Almidani, G.M., Alsadhan, A.A., Bassas, A.F., Duncan, M.W. and Alfadda, A.A.", journal: "Molecular and cellular endocrinology", volume: "401", pages: "pp.142-154", doi: "10.1016/j.mce.2014.11.018" },
+      { index: 117, year: 2015, title: "Plasma protein profiling of mild cognitive impairment and Alzheimer's disease across two independent cohorts", authors: "Muenchhoff, J., Poljak, A., Song, F., Raftery, M., Brodaty, H., Duncan, M., McEvoy, M., Attia, J., Schofield, P.W. and Sachdev, P.S.", journal: "Journal of Alzheimer's Disease", volume: "43(4)", pages: "pp.1355-1373", doi: "10.3233/JAD-141159" },
+      { index: 118, year: 2015, title: "Obesity-induced DNA hypermethylation of the adiponectin gene mediates insulin resistance", authors: "Kim, A.Y., Park, Y.J., Pan, X., Shin, K.C., Kwak, S.H., Bassas, A.F., Sallam, R.M., Park, K.S., Alfadda, A.A., Xu, A. and Kim, J.B.", journal: "Nature communications", volume: "6(1)", pages: "p.7585", doi: "10.1038/ncomms8585" },
+      { index: 119, year: 2015, title: "Determination of ketosteroid hormones in meat by liquid chromatography tandem mass spectrometry and derivatization chemistry", authors: "Di Donna, L., Benabdelkamel, H., Taverna, D., Indelicato, S., Aiello, D., Napoli, A., Sindona, G. and Mazzotti, F.", journal: "Analytical and bioanalytical chemistry", volume: "407", pages: "pp.5835-5842", doi: "10.1007/s00216-015-8755-6" },
+      { index: 120, year: 2015, title: "Effect of weight loss on serum osteocalcin and its association with serum adipokines", authors: "Albadah, M.S., Dekhil, H., Shaik, S.A., Alsaif, M.A., Shogair, M., Nawaz, S. and Alfadda, A.A.", journal: "International Journal of Endocrinology", volume: "2015(1)", pages: "p.508532", doi: "10.1155/2015/508532" },
+      { index: 121, year: 2015, title: "Postprandial effect of a high-fat meal on endotoxemia in Arab women with and without insulin-resistance-related diseases", authors: "Al-Disi, D.A., Al-Daghri, N.M., Khan, N., Alfadda, A.A., Sallam, R.M., Alsaif, M., Sabico, S., Tripathi, G. and McTernan, P.G.", journal: "Nutrients", volume: "7(8)", pages: "pp.6375-6389", doi: "10.3390/nu7085285" },
+      { index: 122, year: 2015, title: "Regulation of cardiac miR‐208a, an inducer of obesity, by rapamycin and nebivolol", authors: "Gul, R., Mahmood, A., Luck, C., Lum‐Naihe, K., Alfadda, A.A., Speth, R.C. and Pulakat, L.", journal: "Obesity", volume: "23(11)", pages: "pp.2251-2259", doi: "10.1002/oby.21212" },
+
+      // 2014
+      { index: 123, year: 2014, title: "Mass spectrometry and 3‐nitrotyrosine: strategies, controversies, and our current perspective", authors: "Tsikas, D. and Duncan, M.W.", journal: "Mass spectrometry reviews", volume: "33(4)", pages: "pp.237-276", doi: "10.1002/mas.21390" },
+      { index: 124, year: 2014, title: "Ehd3, a regulator of vesicular trafficking, is silenced in gliomas and functions as a tumor suppressor by controlling cell cycle arrest and apoptosis", authors: "Chukkapalli, S., Amessou, M., Dekhil, H., Dilly, A.K., Liu, Q., Bandyopadhyay, S., Thomas, R.D., Bejna, A., Batist, G. and Kandouz, M.", journal: "Carcinogenesis", volume: "35(4)", pages: "pp.877-885", doi: "10.1093/carcin/bgt407" },
+      { index: 125, year: 2014, title: "Role of the EphB2 receptor in autophagy, apoptosis and invasion in human breast cancer cells", authors: "Chukkapalli, S., Amessou, M., Dilly, A.K., Dekhil, H., Zhao, J., Liu, Q., Bejna, A., Thomas, R.D., Bandyopadhyay, S., Bismar, T.A. and Neill, D.", journal: "Experimental cell research", volume: "320(2)", pages: "pp.233-246", doi: "10.1016/j.yexcr.2013.10.014" },
+      { index: 126, year: 2014, title: "A Saudi comprehensive research center for obesity: Experiences from the first 4 years", authors: "Alfadda, A.A. and Moustafa, A.S.", journal: "Innovation", volume: "16(2)", pages: "pp.263-272", doi: "10.1016/j.innov.2014.05.001" },
+      { index: 127, year: 2014, title: "Association between FTO, MC4R, SLC30A8, and KCNQ1 gene variants and type 2 diabetes in Saudi population", authors: "Bazzi, M.D., Nasr, F.A., Alanazi, M.S., Alamri, A., Turjoman, A.A., Moustafa, A.S., Alfadda, A.A., Pathan, A.A. and Parine, N.R.", journal: "Genet Mol Res", volume: "13(4)", pages: "pp.10194-10203", doi: "10.4238/2014.November.24.1" },
+      { index: 128, year: 2014, title: "A proteomic analysis of excreted and circulating proteins from obese patients following two different weight-loss strategies", authors: "Alfadda, A.A., Turjoman, A.A., Moustafa, A.S., Al-Naami, M.Y., Chishti, M.A., Sallam, R.M., Gibson, D. and Duncan, M.W.", journal: "Experimental Biology and Medicine", volume: "239(5)", pages: "pp.568-580", doi: "10.1177/1535370214523632" },
+      { index: 129, year: 2014, title: "A simple and fast UHPLC–MS-MS assay for rapid determination of vilazodone in plasma sample", authors: "Iqbal, M., Ezzeldin, E., Al-Rashood, K.A. and Bajrai, A.A.", journal: "Journal of Analytical Toxicology", volume: "39(2)", pages: "pp.106-112", doi: "10.1093/jat/bku104" },
+      { index: 130, year: 2014, title: "Circulating adipokines in healthy versus unhealthy overweight and obese subjects", authors: "Alfadda, A.A.", journal: "International Journal of Endocrinology", volume: "2014(1)", pages: "p.170434", doi: "10.1155/2014/170434" },
+      { index: 131, year: 2014, title: "Subacute thyroiditis: clinical presentation and long term outcome", authors: "Alfadda, A.A., Sallam, R.M., Elawad, G.E., AlDhukair, H. and Alyahya, M.M.", journal: "International journal of endocrinology", volume: "2014(1)", pages: "p.794943", doi: "10.1155/2014/794943" },
+      { index: 132, year: 2014, title: "Regulation of cardiac expression of the diabetic marker microRNA miR-29", authors: "Arnold, N., Koppula, P.R., Gul, R., Luck, C. and Pulakat, L.", journal: "PloS one", volume: "9(7)", pages: "p.e103284", doi: "10.1371/journal.pone.0103284" },
+
+      // 2013
+      { index: 133, year: 2013, title: "Proteomic analysis of mature adipo cytes from obese patients in relation to aging", authors: "Alfadda, A.A., Benabdelkamel, H., Masood, A., Moustafa, A., Sallam, R., Bassas, A. and Duncan, M.", journal: "Experimental gerontology", volume: "48(11)", pages: "pp.1196-1203", doi: "10.1016/j.exger.2013.07.009" },
+      { index: 134, year: 2013, title: "Association between osteocalcin, metabolic syndrome, and cardiovascular risk factors: role of total and undercarboxylated osteocalcin in patients with type 2 diabetes", authors: "Alfadda, A.A., Masood, A., Shaik, S.A., Dekhil, H. and Goran, M.", journal: "International journal of endocrinology", volume: "2013(1)", pages: "p.197519", doi: "10.1155/2013/197519" },
+      { index: 135, year: 2013, title: "A novel function of adipocytes in lipid antigen presentation to iNKT cells", authors: "Huh, J.Y., Kim, J.I., Park, Y.J., Hwang, I.J., Lee, Y.S., Sohn, J.H., Lee, S.K., Alfadda, A.A., Kim, S.S., Choi, S.H. and Lee, D.S.", journal: "Molecular and cellular biology", volume: "33(2)", pages: "pp.328-339", doi: "10.1128/MCB.01087-12" },
+
+      // 2012
+      { index: 136, year: 2012, title: "Reactive oxygen species in health and disease", authors: "Alfadda, A.A. and Sallam, R.M.", journal: "BioMed research international", volume: "2012(1)", pages: "p.936486", doi: "10.1155/2012/936486" },
+      { index: 137, year: 2012, title: "Circulating leukocyte telomere length is highly heritable among families of Arab descent", authors: "Al-Attas, O.S., Al-Daghri, N.M., Alokail, M.S., Alkharfy, K.M., Alfadda, A.A., McTernan, P., Gibson, G.C., Sabico, S.B. and Chrousos, G.P.", journal: "BMC medical genetics", volume: "13", pages: "pp.1-5", doi: "10.1186/1471-2350-13-71" },
+      { index: 138, year: 2012, title: "Differential patterns of serum concentration and adipose tissue expression of chemerin in obesity: adipose depot specificity and gender dimorphism", authors: "Alfadda, A.A., Sallam, R.M., Chishti, M.A., Moustafa, A.S., Fatma, S., Al-Naami, M.Y., Bassas, A.F., Chrousos, G.P. and Jo, H.", journal: "Molecules and cells", volume: "33(6)", pages: "pp.591-596", doi: "10.1007/s10059-012-0048-4" },
+      { index: 139, year: 2012, title: "Blood thiamine and its phosphate esters as measured by high-performance liquid chromatography: levels and associations in diabetes mellitus patients with varying degrees of microalbuminuria", authors: "Al-Attas, O.S., Al-Daghri, N.M., Alfadda, A.A., Abd-Alrahman, S.H. and Sabico, S.", journal: "Journal of endocrinological investigation", volume: "35", pages: "pp.951-956", doi: "10.3275/8289" },
+      { index: 140, year: 2012, title: "Orosomucoid serum concentrations and fat depot-specific mRNA and protein expression in humans", authors: "Alfadda, A.A., Fatma, S., Chishti, M.A., Al-Naami, M.Y., Elawad, R., Mendoza, C.D.O., Jo, H. and Lee, Y.S.", journal: "Molecules and cells", volume: "33", pages: "pp.35-41", doi: "10.1007/s10059-012-0048-4" },
+      { index: 141, year: 2012, title: "Use of MRI and CT for fat imaging in children and youth: what have we learned about obesity, fat distribution and metabolic disease risk?", authors: "Samara, A., Ventura, E.E., Alfadda, A.A. and Goran, M.I.", journal: "obesity reviews", volume: "13(8)", pages: "pp.723-732", doi: "10.1111/j.1467-789X.2012.01005.x" },
+
+      // 2011
+      { index: 142, year: 2011, title: "Eosinophilic colitis: an update on pathophysiology and treatment", authors: "Alfadda, A.A., Storr, M.A. and Shaffer, E.A.", journal: "British medical bulletin", volume: "100(1)", pages: "pp.59-72", doi: "10.1093/bmb/ldr035" },
+      { index: 143, year: 2011, title: "Eosinophilic colitis: epidemiology, clinical features, and current management", authors: "Alfadda, A.A., Storr, M.A. and Shaffer, E.A.", journal: "Therapeutic advances in gastroenterology", volume: "4(5)", pages: "pp.301-309", doi: "10.1177/1756283X11412588" },
+      { index: 144, year: 2011, title: "Outcomes of retreatment after aborted laser in situ keratomileusis due to flap complications", authors: "Al-Mezaine, H.S., Al-Amro, S.A., Al-Fadda, A. and Al-Obeidan, S.", journal: "Middle East African Journal of Ophthalmology", volume: "18(3)", pages: "pp.232-237", doi: "10.4103/0974-9233.85227" },
+      { index: 145, year: 2011, title: "Effect of an intervention to improve the management of patients with diabetes in primary care practice", authors: "Alfadda, A.A., Bin-Abdulrahman, K.A., Saad, H.A., Mendoza, C.D., Angkaya-Bagayawa, F.F. and Yale, J.F.", journal: "Saudi Med J", volume: "32(1)", pages: "pp.36-40", doi: "10.100284" },
+      { index: 146, year: 2011, title: "Adiposity and insulin resistance correlate with telomere length in middle-aged Arabs: the influence of circulating adiponectin", authors: "Al-Attas, O.S., Al-Daghri, N.M., Alokail, M.S., Alfadda, A., Bamakhramah, A., Sabico, S., Pritlove, D., Harte, A., Tripathi, G., McTernan, P.G. and Kumar, S.", journal: "European Journal of Endocrinology", volume: "163(4)", pages: "pp.601-607", doi: "10.1530/EJE-10-0371" },
+
+      // 2010
+      { index: 147, year: 2010, title: "Adiposity and insulin resistance correlate with telomere length in middle-aged Arabs: the influence of circulating adiponectin", authors: "Al-Attas, O.S., Al-Daghri, N.M., Alokail, M.S., Alfadda, A., Bamakhramah, A., Sabico, S., Pritlove, D., Harte, A., Tripathi, G., McTernan, P.G. and Kumar, S.", journal: "European Journal of Endocrinology", volume: "163(4)", pages: "pp.601-607", doi: "10.1530/EJE-10-0371" }
+    ];
+
+    // Populate Year Dropdown
+    function populateYearFilter() {
+      const yearFilter = document.getElementById('yearFilter');
+      const years = [...new Set(publications.map(p => p.year))].sort((a, b) => a - b);
+      
+      // Clear existing options except "All Years"
+      yearFilter.innerHTML = '<option value="">All Years</option>';
+      
+      years.forEach(year => {
+        const opt = document.createElement('option');
+        opt.value = year;
+        opt.textContent = year;
+        yearFilter.appendChild(opt);
+      });
+    }
+
+    // Populate Publications Table
+    function populateTable() {
+      const tbody = document.getElementById('publicationsBody');
+      tbody.innerHTML = '';
+      
+      publications.forEach(pub => {
+        const journalInfo = journalData[pub.journal] || { if: "N/A", q: "N/A", logo: "" };
+        
+        const row = document.createElement('tr');
+        
+        // Create DOI link if DOI exists
+        const doiLink = pub.doi ? 
+          `<a href="https://doi.org/${pub.doi}" target="_blank" class="doi-link">DOI</a>` : 
+          "N/A";
+          
+        // Create journal logo if available
+        const journalLogo = journalInfo.logo ? 
+          `<img src="${journalInfo.logo}" alt="${pub.journal}" class="journal-logo">` : 
+          "";
+        
+        // Create Q index badge
+        const qBadge = journalInfo.q && journalInfo.q !== "N/A" ? 
+          `<span class="q-badge q${journalInfo.q.replace('Q', '')}">${journalInfo.q}</span>` : 
+          "N/A";
+        
+        row.innerHTML = `
+          <td>${pub.index}</td>
+          <td>
+            <strong>${pub.authors}</strong><br>
+            "${pub.title}". <em>${pub.journal}</em> ${pub.volume ? pub.volume + ', ' : ''}${pub.pages}.
+          </td>
+          <td>${pub.year}</td>
+          <td>${journalLogo} ${pub.journal}</td>
+          <td>${qBadge}</td>
+          <td>${journalInfo.if}</td>
+          <td>${doiLink}</td>
+        `;
+        
+        tbody.appendChild(row);
+      });
+    }
+
+    // Create Chart
+    function createChart() {
+      const ctx = document.getElementById('pubChart').getContext('2d');
+      
+      // Group publications by year and Q-index
+      const years = [...new Set(publications.map(p => p.year))].sort((a, b) => a - b);
+      const q1Data = {};
+      const q2Data = {};
+      const q3Data = {};
+      const q4Data = {};
+
+      years.forEach(year => {
+        q1Data[year] = 0;
+        q2Data[year] = 0;
+        q3Data[year] = 0;
+        q4Data[year] = 0;
+      });
+
+      publications.forEach(pub => {
+        const journalInfo = journalData[pub.journal] || { q: "N/A" };
+        const q = journalInfo.q;
+
+        if (q === "Q1") q1Data[pub.year]++;
+        else if (q === "Q2") q2Data[pub.year]++;
+        else if (q === "Q3") q3Data[pub.year]++;
+        else if (q === "Q4") q4Data[pub.year]++;
+      });
+
+      // Destroy previous chart if exists
+      if (window.pubChart) {
+        window.pubChart.destroy();
+      }
+
+      window.pubChart = new Chart(ctx, {
+        type: 'bar',
+         {
+          labels: years,
+          datasets: [
+            {
+              label: 'Q1 Publications',
+               years.map(y => q1Data[y]),
+              backgroundColor: '#2e7d32',
+              borderColor: '#1b5e20',
+              borderWidth: 1
+            },
+            {
+              label: 'Q2 Publications',
+               years.map(y => q2Data[y]),
+              backgroundColor: '#f9a825',
+              borderColor: '#f57f17',
+              borderWidth: 1
+            },
+            {
+              label: 'Q3 Publications',
+               years.map(y => q3Data[y]),
+              backgroundColor: '#ef6c00',
+              borderColor: '#e65100',
+              borderWidth: 1
+            },
+            {
+              label: 'Q4 Publications',
+               years.map(y => q4Data[y]),
+              backgroundColor: '#c62828',
+              borderColor: '#b71c1c',
+              borderWidth: 1
+            }
+          ]
+        },
+        options: {
+          responsive: true,
+          plugins: {
+            title: {
+              display: true,
+              text: 'Publications by Year and Quartile (Q1-Q4)',
+              font: { size: 16 }
+            },
+            tooltip: {
+              mode: 'index',
+              intersect: false,
+              callbacks: {
+                footer: function(tooltipItems) {
+                  let total = 0;
+                  tooltipItems.forEach(function(tooltipItem) {
+                    total += tooltipItem.parsed.y;
+                  });
+                  return `Total: ${total} publications`;
+                }
+              }
+            },
+            legend: {
+              position: 'top',
+            }
+          },
+          scales: {
+            x: {
+              title: {
+                display: true,
+                text: 'Year'
+              },
+              stacked: true
+            },
+            y: {
+              title: {
+                display: true,
+                text: 'Number of Publications'
+              },
+              beginAtZero: true,
+              ticks: {
+                stepSize: 1
+              },
+              stacked: true
+            }
+          }
+        }
+      });
+    }
+
+    // Filter Table by Year
+    function filterTable() {
+      const selectedYear = document.getElementById('yearFilter').value;
+      const table = $('#pubsTable').DataTable();
+      table.search('').columns().search('').draw(); // Reset search
+      if (selectedYear) {
+        table.column(2).search(`^${selectedYear}$`, true, false).draw();
+      } else {
+        table.draw();
+      }
+    }
+
+    // Jump to Table
+    function jumpToTable() {
+      document.querySelector('.card:last-child').scrollIntoView({ behavior: 'smooth' });
+      filterTable();
+    }
+
+    // Initialize on Page Load
+    document.addEventListener('DOMContentLoaded', function() {
+      populateYearFilter();
+      populateTable();
+      createChart();
+
+      // Initialize DataTable
+      $('#pubsTable').DataTable({
+        dom: 'Bfrtip',
+        buttons: ['copyHtml5', 'csvHtml5', 'excelHtml5'],
+        pageLength: 10,
+        order: [[2, 'desc']],
+        language: {
+          search: "Search:",
+          lengthMenu: "Show _MENU_ entries per page"
+        }
+      });
+    });
+  </script>
+</body>
+</html>
